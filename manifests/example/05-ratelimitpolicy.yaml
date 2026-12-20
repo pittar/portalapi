@@ -1,0 +1,40 @@
+# EXAMPLE ONLY — NOT MEANT TO BE APPLIED AS-IS
+# Enforces GA tiered rate limits via RHCL 1.5 Limitador (kuadrant.io/v1)
+# using JWT claims (api_plan and azp) stamped by RHBK 26.
+apiVersion: kuadrant.io/v1
+kind: RateLimitPolicy
+metadata:
+  name: wildfire-alerts-limits
+  namespace: api-wildfire-alerts
+  labels:
+    app.kubernetes.io/name: wildfire-alerts-api
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: wildfire-alerts-route
+  limits:
+    gold-tier:
+      rates:
+        - limit: 1000
+          window: 1m
+      when:
+        - predicate: 'has(auth.identity.api_plan) && auth.identity.api_plan == "gold"'
+      counters:
+        - expression: auth.identity.azp
+    silver-tier:
+      rates:
+        - limit: 250
+          window: 1m
+      when:
+        - predicate: 'has(auth.identity.api_plan) && auth.identity.api_plan == "silver"'
+      counters:
+        - expression: auth.identity.azp
+    bronze-default:
+      rates:
+        - limit: 60
+          window: 1m
+      when:
+        - predicate: '!has(auth.identity.api_plan) || auth.identity.api_plan == "bronze"'
+      counters:
+        - expression: auth.identity.azp

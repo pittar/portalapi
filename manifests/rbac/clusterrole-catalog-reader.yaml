@@ -1,0 +1,31 @@
+# Reusable read-only ClusterRole for RHCL 1.5 catalog discovery.
+#
+# By design, there is NO ClusterRoleBinding here. Bind this ClusterRole per
+# opted-in API namespace using a namespace-scoped RoleBinding (see
+# rolebinding-api-namespace-example.yaml) so portalapi only reads RHCL
+# resources in explicitly authorized namespaces.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: portalapi-catalog-reader
+  labels:
+    app.kubernetes.io/name: portalapi
+    app.kubernetes.io/part-of: rhcl-developer-portal
+    app.kubernetes.io/component: provisioning-bridge
+rules:
+  # RHCL 1.5 APIProduct definitions (devportal.kuadrant.io/v1alpha1)
+  - apiGroups: ["devportal.kuadrant.io"]
+    resources: ["apiproducts"]
+    verbs: ["get", "list", "watch"]
+  # Gateway API routes referenced by APIProduct.spec.targetRef
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["httproutes", "grpcroutes"]
+    verbs: ["get", "list", "watch"]
+  # Kuadrant AuthPolicy, RateLimitPolicy (kuadrant.io/v1), and TokenRateLimitPolicy (kuadrant.io/v1alpha1)
+  - apiGroups: ["kuadrant.io"]
+    resources: ["authpolicies", "ratelimitpolicies", "tokenratelimitpolicies"]
+    verbs: ["get", "list", "watch"]
+  # Kuadrant PlanPolicy (extensions.kuadrant.io/v1alpha1, optional / Tech Preview)
+  - apiGroups: ["extensions.kuadrant.io"]
+    resources: ["planpolicies"]
+    verbs: ["get", "list", "watch"]

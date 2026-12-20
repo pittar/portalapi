@@ -1,0 +1,37 @@
+# Example onboarding manifest for an API team's namespace (e.g. api-registry).
+#
+# Copy/adapt this into each API namespace's GitOps repository to opt the
+# namespace into external Developer Portal discovery and grant portalapi
+# read-only access to RHCL/Gateway resources in that namespace.
+#
+# NOTE: This file is intentionally NOT included in kustomization.yaml so
+# applying the core portalapi RBAC does not require the example namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: api-registry
+  labels:
+    # Required opt-in label for external Developer Portal discovery (ADR-011)
+    portal.rhcl.io/external-catalog: "true"
+  annotations:
+    # Optional default editorial metadata inherited by APIProducts in this namespace
+    portal.rhcl.io/department: "Digital Services Registry"
+    portal.rhcl.io/contact: "registry-api-team@example.gc.ca"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portalapi-catalog-reader
+  namespace: api-registry
+  labels:
+    app.kubernetes.io/name: portalapi
+    app.kubernetes.io/part-of: rhcl-developer-portal
+    app.kubernetes.io/component: provisioning-bridge
+subjects:
+  - kind: ServiceAccount
+    name: portalapi
+    namespace: rhcl-portal
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: portalapi-catalog-reader

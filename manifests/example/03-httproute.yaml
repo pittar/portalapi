@@ -1,0 +1,26 @@
+# EXAMPLE ONLY — NOT MEANT TO BE APPLIED AS-IS
+# Exposes the fictitious Wildfire Alerts backend through a shared RHCL Gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: wildfire-alerts-route
+  namespace: api-wildfire-alerts
+  labels:
+    app.kubernetes.io/name: wildfire-alerts-api
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: external-api-gateway
+      namespace: api-gateway
+  hostnames:
+    - api.example.gc.ca
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /wildfire/v1
+      backendRefs:
+        # Fictitious backend Service in the same namespace
+        - name: wildfire-alerts-svc
+          port: 8080

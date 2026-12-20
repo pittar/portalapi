@@ -1,0 +1,45 @@
+# EXAMPLE ONLY — NOT MEANT TO BE APPLIED AS-IS
+# Publishes the fictitious Wildfire Alerts API into the RHCL Developer Portal
+# catalog (devportal.kuadrant.io/v1alpha1).
+apiVersion: devportal.kuadrant.io/v1alpha1
+kind: APIProduct
+metadata:
+  name: wildfire-alerts-product
+  namespace: api-wildfire-alerts
+  labels:
+    app.kubernetes.io/name: wildfire-alerts-api
+    # Optional: set to "false" to exclude an internal API inside an opted-in namespace
+    portal.rhcl.io/external-catalog: "true"
+  annotations:
+    # Optional portalapi editorial metadata annotations
+    portal.rhcl.io/slug: "wildfire-alerts-api"
+    portal.rhcl.io/category: "Open Data & Weather"
+    portal.rhcl.io/lifecycle: "GA"
+    portal.rhcl.io/protocol: "REST"
+    portal.rhcl.io/sla: "99.95% uptime"
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: wildfire-alerts-route
+  displayName: Wildfire & Smoke Alerts API
+  description: |
+    Real-time regional wildfire perimeter advisories, air-quality smoke plume
+    forecasts, and active evacuation notices for external civic and emergency
+    response applications.
+  version: v1.2.0
+  approvalMode: automatic
+  publishStatus: Published
+  tags:
+    - wildfire
+    - alerts
+    - geospatial
+    - emergency
+  contact:
+    team: Emergency & Forestry Services
+    email: wildfire-api-team@example.gc.ca
+    url: https://docs.example.gc.ca/wildfire-api/support
+  documentation:
+    docsURL: https://docs.example.gc.ca/wildfire-api
+    openAPISpecURL: https://api.example.gc.ca/wildfire/v1/openapi.yaml
+    swaggerUI: https://docs.example.gc.ca/wildfire-api/reference

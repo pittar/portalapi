@@ -1,0 +1,12 @@
+# EXAMPLE ONLY — NOT MEANT TO BE APPLIED AS-IS
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: api-wildfire-alerts
+  labels:
+    # Required label so portalapi discovers RHCL APIProducts in this namespace (ADR-011)
+    portal.rhcl.io/external-catalog: "true"
+  annotations:
+    # Optional namespace-level editorial defaults inherited by APIProducts
+    portal.rhcl.io/department: "Emergency & Forestry Services"
+    portal.rhcl.io/contact: "wildfire-api-team@example.gc.ca"

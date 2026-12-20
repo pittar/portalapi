@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Core RBAC for portalapi (ServiceAccount, namespace/gateway discovery,
+# reusable catalog-reader ClusterRole, and consumer-namespace APIKey Role).
+#
+# Individual API namespaces opt in by adding the namespace label
+# `portal.rhcl.io/external-catalog: "true"` and a RoleBinding referencing
+# ClusterRole `portalapi-catalog-reader` (see rolebinding-api-namespace-example.yaml).
+resources:
+  - serviceaccount.yaml
+  - clusterrole-namespace-discovery.yaml
+  - clusterrole-catalog-reader.yaml
+  - role-apikey-consumer.yaml

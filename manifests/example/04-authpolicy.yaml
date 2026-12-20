@@ -1,0 +1,36 @@
+# EXAMPLE ONLY — NOT MEANT TO BE APPLIED AS-IS
+# Enforces RHBK 26 OAuth 2.0 / JWT authentication and scope authorization via
+# RHCL 1.5 Authorino (kuadrant.io/v1 AuthPolicy).
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata:
+  name: wildfire-alerts-auth
+  namespace: api-wildfire-alerts
+  labels:
+    app.kubernetes.io/name: wildfire-alerts-api
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: wildfire-alerts-route
+  rules:
+    authentication:
+      keycloak-jwt:
+        jwt:
+          issuerUrl: https://sso.example.gc.ca/realms/external-api-portal
+    authorization:
+      require-wildfire-read-scope:
+        patternMatching:
+          patterns:
+            - predicate: >
+                has(auth.identity.scope) &&
+                auth.identity.scope.split(' ').exists(s, s == 'api:wildfire:read')
+    response:
+      unauthenticated:
+        code: 401
+        body:
+          value: '{"error":"unauthorized","message":"Valid Bearer token required."}'
+      unauthorized:
+        code: 403
+        body:
+          value: '{"error":"forbidden","message":"Missing required scope api:wildfire:read."}'
