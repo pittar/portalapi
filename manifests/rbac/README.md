@@ -51,6 +51,7 @@ Applied automatically by `portalapi` to `APIKey` resources it creates in the con
 
 | File | Scope | What It Grants |
 | --- | --- | --- |
+| `namespace.yaml` | Cluster | Creates the dedicated `rhcl-portal` consumer namespace (**required** before `portalapi` can provision `APIKey` CRs and consumer `Secret`s). |
 | `serviceaccount.yaml` | Namespace (`rhcl-portal`) | Creates `ServiceAccount/portalapi`. |
 | `clusterrole-namespace-discovery.yaml` | Cluster | Read-only `namespaces` (label-based discovery) + `gateways.gateway.networking.k8s.io` (resolve shared Gateway hostnames referenced by `HTTPRoute.spec.parentRefs`). |
 | `clusterrole-catalog-reader.yaml` | Reusable `ClusterRole` *(no ClusterRoleBinding)* | Read-only `apiproducts`, `httproutes`, `grpcroutes`, `authpolicies`, `ratelimitpolicies`, `tokenratelimitpolicies`, `planpolicies`. Bound **per API namespace** via `RoleBinding` (and optionally on the shared `Gateway` namespace if policies are attached at the `Gateway` level). |
@@ -61,16 +62,17 @@ Applied automatically by `portalapi` to `APIKey` resources it creates in the con
 
 ## Usage
 
-### 1. Apply Core Bridge RBAC
+### 1. Apply Core Bridge RBAC & Consumer Namespace
 
-Ensure the target portal namespace (default: `rhcl-portal`) exists, then apply with Kustomize:
+`portalapi` requires the dedicated consumer namespace (`PORTAL_CONSUMER_NAMESPACE`, default `rhcl-portal`) to exist in OpenShift before any developer can request RHCL `APIKey` credentials (all portal-managed `APIKey` CRs and consumer `Secret`s are created strictly inside this namespace).
+
+`kustomization.yaml` includes `namespace.yaml`, so applying it creates `rhcl-portal` and all core RBAC resources together:
 
 ```bash
-oc new-project rhcl-portal || true
 oc apply -k manifests/rbac
 ```
 
-*(If deploying `portalapi` into a different namespace than `rhcl-portal`, update `namespace: rhcl-portal` in the manifests or override it via a Kustomize overlay.)*
+*(If deploying `portalapi` or storing consumer `APIKey`s in a different namespace than `rhcl-portal`, set `PORTAL_CONSUMER_NAMESPACE` on `portalapi` and update `namespace: rhcl-portal` in the manifests or override it via a Kustomize overlay.)*
 
 ### 2. Onboard an API Namespace
 

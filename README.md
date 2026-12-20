@@ -4,15 +4,28 @@ This project uses Quarkus, the Supersonic Subatomic Java Framework.
 
 If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
 
+## OpenShift Prerequisites
+
+Before running `portalapi` against an OpenShift cluster (locally or in-cluster):
+
+1. **Consumer namespace (`rhcl-portal`, required for API Key sign-up)**:
+   `portalapi` creates RHCL `APIKey` CRs (`devportal.kuadrant.io/v1alpha1`) and their backing consumer `Secret`s strictly inside the namespace configured by `PORTAL_CONSUMER_NAMESPACE` (default: `rhcl-portal`). This namespace **must exist** before developers can request API keys:
+   ```shell script
+   oc apply -k manifests/rbac
+   ```
+   *(Or for local quickstart only: `oc create namespace rhcl-portal`.)*
+2. **Opt-in API namespaces (required for catalog discovery)**:
+   Label each namespace containing published RHCL `APIProduct` CRDs with `portal.rhcl.io/external-catalog=true` and bind `ServiceAccount/portalapi` to `ClusterRole/portalapi-catalog-reader` (see `manifests/rbac/README.md` and `manifests/example/`).
+
 ## Running the application in dev mode
 
-You can run your application in dev mode that enables live coding using:
+You can run your application in dev mode (configured on port **8081** so it runs alongside Drupal on port **8080**) using:
 
 ```shell script
 ./mvnw quarkus:dev
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+> **_NOTE:_**  In dev mode, `portalapi` listens on <http://localhost:8081>, with Dev UI at <http://localhost:8081/q/dev/>, OpenAPI/Swagger UI at <http://localhost:8081/q/swagger-ui/>, and health probes at <http://localhost:8081/q/health/ready>.
 
 ## Packaging and running the application
 

@@ -1,0 +1,12 @@
+# Dedicated portal consumer namespace for portalapi.
+#
+# Required prerequisite: portalapi creates consumer-side RHCL APIKey CRs
+# (devportal.kuadrant.io/v1alpha1) and their backing Secrets strictly inside
+# this namespace (configured via PORTAL_CONSUMER_NAMESPACE, default: rhcl-portal).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rhcl-portal
+  labels:
+    app.kubernetes.io/part-of: rhcl-developer-portal
+    portal.rhcl.io/role: consumer-namespace

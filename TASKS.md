@@ -2,6 +2,27 @@
 
 This document tracks the implementation tasks for **`portalapi`**, the Quarkus microservice that acts as the **Portal Provisioning Bridge** between the public **Drupal 11 + GCDS Developer Portal** (`drupal-gcds-ocp`, module `rhcl_portal`), **OpenShift / Red Hat Connectivity Link (RHCL) 1.5**, and **Red Hat Build of Keycloak (RHBK) 26**.
 
+---
+
+## Current Status & Resume Point (2026-12-20)
+
+**Where we stopped**: **Slices 1 & 2 + Drupal live wiring are complete and verified end-to-end against live OpenShift!**
+
+- **Working end-to-end today**:
+  - OpenShift namespace `inference-demo` is labeled `portal.rhcl.io/external-catalog=true` and `rhcl-portal` consumer namespace exists.
+  - `portalapi` (port `8081` in dev mode) discovers `inference-demo/rhaiis-gemma4` (`Gemma 4 Inference API`, `LLM`, `Free`/`Pro` request + token tiers from `PlanPolicy`/`RateLimitPolicy`/`TokenRateLimitPolicy`, `Authorization: Bearer <api-key>`).
+  - Drupal `rhcl_portal` (`BridgeApiCatalogProvider`, port `8080`) displays the live catalog, vLLM model metadata + OpenAI SDK quickstart snippets, and proxies authenticated sign-up / rotation / revocation calls with CSRF protection and `Cache-Control: no-store`.
+  - **Live smoke test passed**: requested an API key for `rhaiis-gemma4` from Drupal -> `portalapi` created `Secret` + `APIKey` in `rhcl-portal` -> RHCL controller created `APIKeyRequest` in `inference-demo` -> approved -> `GET /v1/models` returned `401` unauthenticated / `200` authenticated, and `POST /v1/chat/completions` returned `200` from `gemma-4-E2B-it`.
+  - Automated test suite: `./mvnw test` passes (**11/11 tests**).
+- **How to resume tomorrow in Dev Spaces**:
+  1. Start `portalapi`: `cd /projects/portalapi && ./mvnw quarkus:dev` (port `8081`; verify `curl http://127.0.0.1:8081/q/health/ready`).
+  2. Start Drupal: `cd /projects/drupal-gcds-ocp && ./scripts/start-server.sh --daemon` (port `8080`; open `/developer-portal`).
+  3. Remember uncommitted changes exist in both `/projects/portalapi` and `/projects/drupal-gcds-ocp` (`git status` to review/commit).
+- **Next slices to pick up**:
+  1. **Slice 3 — Keycloak (RHBK 26) OAuth 2.0 Provisioning (Phase 4A)**: add `quarkus-keycloak-admin-rest-client` + `ProvisioningOrchestrator` so `oauth2` APIProducts provision/rotate/revoke RHBK 26 `client_credentials` clients with scopes and `api_plan`/`org_id` claims.
+  2. **API Owner Approvals (Phase 4C / Phase 3)**: add `GET /api/v1/approvals` and `POST /api/v1/approvals/{id}/approve|reject` (creating `APIKeyApproval` CRs in API owner namespaces) + optional Drupal approval queue UI.
+  3. **Slice 4 — Security, RHCL Entry Point & OpenShift Deployment (Phase 5 & 7)**: protect `portalapi` with `quarkus-oidc` / RHCL `HTTPRoute` + `AuthPolicy`, switch Drupal `RHCL_BRIDGE_URL` + `RHCL_BRIDGE_TOKEN` for non-localhost cluster access, and add `manifests/` `Deployment`, `Service`, `NetworkPolicy`, and ESO `ExternalSecret`.
+
 > **Reference Architecture**:
 > - `../drupal-gcds-ocp/DESIGN_DECISIONS.md` (especially **ADR-004**, **ADR-007**, **ADR-008**, **ADR-010**, **ADR-011**)
 > - `../drupal-gcds-ocp/portal.md` (Sections 2–5 & Phase 2/3 roadmap)
@@ -22,10 +43,11 @@ This document tracks the implementation tasks for **`portalapi`**, the Quarkus m
   - `gateway.networking.k8s.io/v1`: `HTTPRoute`, `GRPCRoute`, `Gateway`
 - **Supported API Workloads**:
   - Standard REST APIs (`HTTPRoute`), gRPC APIs (`GRPCRoute`), **vLLM / OpenAI-compatible LLM models** (such as the existing model in `inference-demo`, often using `TokenRateLimitPolicy`), and MCP Gateway 1.0 AI tool servers.
-- **Namespace Discovery Convention (ADR-011)**:
+- **Namespace Discovery & Consumer Namespace Conventions (ADR-011)**:
   - Opt-in **Namespace label**: `portal.rhcl.io/external-catalog: "true"` (server-side `labelSelector` filter, keeping internal/RHDH and system namespaces isolated)
   - Optional per-API exclusion label: `portal.rhcl.io/external-catalog: "false"` on an `APIProduct` inside a shared namespace
   - Optional dev fallback: `PORTAL_WATCH_NAMESPACES=ns1,ns2` when cluster-wide `list namespaces` is unavailable in Dev Spaces
+  - **Required consumer namespace**: `rhcl-portal` (configurable via `PORTAL_CONSUMER_NAMESPACE`, declared in `manifests/rbac/namespace.yaml`) must exist in OpenShift to store portal-managed `APIKey` CRs and their consumer `Secret`s.
 
 ---
 
@@ -143,19 +165,15 @@ Design the HTTP JSON contract under `/api/v1` so Drupal's future `BridgeApiCatal
 
 ## Phase 6: Drupal `rhcl_portal` Integration
 
-- [ ] **Wire Bridge configuration in Drupal (ADR-010)**:
-  - Add `RHCL_BRIDGE_URL`, `RHCL_BRIDGE_CLIENT_ID`, and `RHCL_BRIDGE_CLIENT_SECRET` (or `RHCL_BRIDGE_TOKEN`) env-var wiring in `drupal-gcds-ocp/web/sites/default/settings.php` (defaulting to `http://localhost:8081` in local Dev Spaces).
-- [ ] **Implement `BridgeApiCatalogProvider` in `rhcl_portal`**:
-  - Implement `ApiCatalogProviderInterface` calling `portalapi`'s `/api/v1/apis`, `/api/v1/apis/{slug}`, and `/api/v1/applications` endpoints using Drupal's HTTP client (`http_client`).
-  - Swap `rhcl_portal.catalog_provider` in `rhcl_portal.services.yml` (or make it toggleable via env/config so local mock preview still works when desired).
-- [ ] **Wire Interactive Sign-Up & App Management Forms in Drupal**:
-  - Replace client-side mock JS handlers in `rhcl-portal.js` with Drupal server-side controller/form endpoints that proxy authenticated user actions (`Register Application`, `Request API Access`, `Rotate Secret`, `Revoke`) to `portalapi` and render the one-time secret reveal modal with `Cache-Control: no-store`.
-  - Handle Bridge downtime or `4xx`/`5xx` responses gracefully in the Drupal UI.
-- [ ] **Support vLLM / LLM Model UX in Drupal (`rhcl_portal`)**:
-  - Add `LLM` (AI Model) to the catalog protocol filter & badge styling so developers can browse standard REST APIs and vLLM models side-by-side or filter specifically for models.
-  - Display **token-based tier quotas** (e.g. `100,000 tokens / hr`) alongside request-based quotas on API detail and My Applications pages.
-  - Show model metadata (`model_id`, `context_window`, `capabilities`, `openai_base_url`) and **OpenAI-compatible quickstart snippets** (`curl .../v1/chat/completions`, Python `openai` SDK, JS/TS `openai` SDK) on `protocol == LLM` detail pages.
-  - *(Phase 3 Observability)* Surface Kuadrant **token consumption metrics** (prompt/completion/total tokens) in addition to request counts for LLM apps.
+- [x] **Wire Bridge configuration in Drupal (ADR-010)**:
+  - Added `$settings['rhcl_portal']` in `drupal-gcds-ocp/web/sites/default/settings.php` reading `RHCL_BRIDGE_URL` (default `http://127.0.0.1:8081` for local Dev Spaces), optional `RHCL_BRIDGE_TOKEN`, and `RHCL_BRIDGE_TIMEOUT` so production/RHCL deployments only change env vars.
+- [x] **Implement `BridgeApiCatalogProvider` in `rhcl_portal`**:
+  - Implemented `BridgeApiCatalogProvider` + `BridgeApiException` calling `portalapi` over Drupal's `@http_client` and swapped `rhcl_portal.catalog_provider` in `rhcl_portal.services.yml`.
+- [x] **Wire Interactive Sign-Up & App Management Forms in Drupal**:
+  - Added authenticated, CSRF-protected Drupal proxy routes (`/developer-portal/api/subscriptions`, `/rotate`, `/revoke`, delete app) returning `Cache-Control: no-store`, and updated `js/rhcl-portal.js` to call them live with graceful error handling.
+- [x] **Support vLLM / LLM Model UX in Drupal (`rhcl_portal`)**:
+  - Added `AI / LLM Models` catalog summary & `LLM` protocol filter, model metadata (`model_id`, `capabilities`, `context_window`), combined request + token tier quotas, and OpenAI-compatible `cURL` / Python `openai` SDK / JavaScript `openai` SDK quickstart snippets using the exact `auth_header`.
+  - [ ] *(Phase 3 Observability)* Surface Kuadrant **token consumption metrics** (prompt/completion/total tokens) in addition to request counts for LLM apps.
 
 ---
 
@@ -167,9 +185,9 @@ Design the HTTP JSON contract under `/api/v1` so Drupal's future `BridgeApiCatal
   - Mocked Keycloak Admin API tests for client creation, scope/claim assignment, secret rotation, deletion, and cross-tenant `403` rejection.
   - Contract tests verifying `Cache-Control: no-store` on secret-returning endpoints and absence of secrets on `GET /api/v1/applications`.
 - [ ] **Sample RHCL 1.5 Manifests & Live Namespace Verification**:
-  - Reference example already in `manifests/example/` (OAuth 2.0 REST `APIProduct` + `HTTPRoute` + `AuthPolicy` + `RateLimitPolicy`).
-  - Add a reference vLLM / LLM model example (`APIProduct` + `HTTPRoute` + `AuthPolicy` + `TokenRateLimitPolicy`, modeled after `inference-demo`) and an `APIKey` open-data example.
-  - Validate end-to-end against both a standard REST API and the live vLLM model in `inference-demo` (once labeled `portal.rhcl.io/external-catalog=true` and bound to `portalapi-catalog-reader`): OpenShift `APIProduct` -> `portalapi` -> Drupal catalog -> developer sign-up -> live Gateway call (`/v1/chat/completions` or REST endpoint).
+  - [x] Reference example in `manifests/example/` (OAuth 2.0 REST `APIProduct` + `HTTPRoute` + `AuthPolicy` + `RateLimitPolicy`).
+  - [x] Validated end-to-end against live vLLM model `inference-demo/rhaiis-gemma4` (Drupal sign-up -> `rhcl-portal/APIKey` -> `inference-demo/APIKeyRequest` + `APIKeyApproval` -> live `200 OK` on `/v1/models` and `/v1/chat/completions`, `401` without key).
+  - [ ] Add a reference vLLM / LLM model example (`APIProduct` + `HTTPRoute` + `AuthPolicy` + `TokenRateLimitPolicy`) and an `APIKey` open-data REST example under `manifests/example/`.
 - [ ] **OpenShift Production Manifests (`manifests/`)**:
   - [x] RBAC manifests in `manifests/rbac/` (`ServiceAccount`, `ClusterRole/portalapi-namespace-discovery`, reusable `ClusterRole/portalapi-catalog-reader`, consumer-namespace `Role/portalapi-apikey-consumer`, and API namespace onboarding template).
   - [ ] `Deployment` using UBI 9 JVM (or native) image (`src/main/docker/`), referencing `serviceAccountName: portalapi`, non-root `restricted-v2` SCC, port `8080`, `/q/health/live` & `/q/health/ready` probes, resource requests/limits.

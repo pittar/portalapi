@@ -8,6 +8,7 @@ kind: Kustomization
 # `portal.rhcl.io/external-catalog: "true"` and a RoleBinding referencing
 # ClusterRole `portalapi-catalog-reader` (see rolebinding-api-namespace-example.yaml).
 resources:
+  - namespace.yaml
   - serviceaccount.yaml
   - clusterrole-namespace-discovery.yaml
   - clusterrole-catalog-reader.yaml
