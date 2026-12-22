@@ -1,0 +1,103 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: rhcl-portal-api-build
+  namespace: rhcl-portal-api-cicd
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: cicd
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  description: >-
+    Clones the portalapi repository and builds/pushes the distroless Red Hat Hardened
+    OpenJDK 21 Quarkus image for the RHCL Portal Provisioning Bridge to Quay.io.
+  params:
+    - name: git-url
+      type: string
+      description: Git repository URL containing the Quarkus source and Containerfile.
+      default: https://github.com/pittar/portalapi.git
+    - name: git-revision
+      type: string
+      description: Git branch, tag, or commit SHA to build.
+      default: main
+    - name: image-name
+      type: string
+      description: Fully qualified destination image reference (including tag).
+      default: quay.io/pittar-rhdh/rhcl-portal-api:latest
+    - name: dockerfile
+      type: string
+      description: Path to the Containerfile relative to the repository root.
+      default: ./Containerfile
+    - name: context
+      type: string
+      description: Build context directory relative to the repository root.
+      default: .
+    - name: tls-verify
+      type: string
+      description: Verify TLS certificates when pulling/pushing container images.
+      default: "true"
+  workspaces:
+    - name: shared-workspace
+      description: Shared PVC workspace for cloned Git source and Containerfile build context.
+    - name: dockerconfig
+      description: Secret containing .dockerconfigjson credentials for pushing to Quay.io.
+  results:
+    - name: IMAGE_URL
+      description: Fully qualified URL of the pushed container image.
+      value: $(tasks.build-and-push.results.IMAGE_URL)
+    - name: IMAGE_DIGEST
+      description: OCI digest of the pushed container image.
+      value: $(tasks.build-and-push.results.IMAGE_DIGEST)
+    - name: GIT_COMMIT
+      description: Git commit SHA built by this pipeline run.
+      value: $(tasks.fetch-repository.results.COMMIT)
+  tasks:
+    - name: fetch-repository
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: URL
+          value: $(params.git-url)
+        - name: REVISION
+          value: $(params.git-revision)
+        - name: DELETE_EXISTING
+          value: "true"
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+
+    - name: build-and-push
+      runAfter:
+        - fetch-repository
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: IMAGE
+          value: $(params.image-name)
+        - name: DOCKERFILE
+          value: $(params.dockerfile)
+        - name: CONTEXT
+          value: $(params.context)
+        - name: FORMAT
+          value: oci
+        - name: TLS_VERIFY
+          value: $(params.tls-verify)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: dockerconfig
+          workspace: dockerconfig

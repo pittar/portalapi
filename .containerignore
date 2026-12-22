@@ -1,0 +1,14 @@
+# Version control & local IDE metadata
+.git/
+.gitignore
+.dockerignore
+.vscode/
+.idea/
+
+# Build output (compiled fresh inside the multi-stage Containerfile)
+target/
+
+# Documentation & Kubernetes/GitOps manifests (not needed in the image)
+*.md
+gitops/
+manifests/

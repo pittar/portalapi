@@ -1,0 +1,40 @@
+# Standalone PipelineRun template (not included in kustomization.yaml).
+# Trigger a build with:
+#   oc create -f gitops/cicd/pipelinerun.yaml
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: rhcl-portal-api-build-
+  namespace: rhcl-portal-api-cicd
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: cicd
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  pipelineRef:
+    name: rhcl-portal-api-build
+  taskRunTemplate:
+    serviceAccountName: pipeline
+  params:
+    - name: git-url
+      value: https://github.com/pittar/portalapi.git
+    - name: git-revision
+      value: main
+    - name: image-name
+      value: quay.io/pittar-rhdh/rhcl-portal-api:latest
+    - name: dockerfile
+      value: ./Containerfile
+    - name: context
+      value: .
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 2Gi
+    - name: dockerconfig
+      secret:
+        secretName: quay-io-credentials
