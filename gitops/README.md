@@ -49,22 +49,9 @@ curl -s -H "Authorization: Bearer ${RHCL_BRIDGE_TOKEN}" https://api.rhcl.prime.p
 ```
 
 ### Onboarding an API Namespace
-For each API namespace (e.g., `inference-demo`) that should appear in the Developer Portal:
-1. Label the namespace with `portal.rhcl.io/external-catalog=true`.
-2. Bind `ClusterRole/portalapi-catalog-reader` to `ServiceAccount/portalapi` in namespace `rhcl-portal-api`:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: portalapi-catalog-reader
-  namespace: <api-namespace>
-subjects:
-  - kind: ServiceAccount
-    name: portalapi
-    namespace: rhcl-portal-api
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: portalapi-catalog-reader
-```
+Because `ClusterRole/portalapi-catalog-reader` is bound cluster-wide (read-only on Gateway API and Kuadrant metadata CRDs only — zero access to Secrets or workloads), onboarding a new API namespace (e.g., `inference-demo`) only requires:
+1. Label the namespace with `portal.rhcl.io/external-catalog=true`:
+   ```bash
+   oc label namespace <api-namespace> portal.rhcl.io/external-catalog=true
+   ```
+2. Publish an `APIProduct` (`spec.publishStatus: Published`) in that namespace. (Add label `portal.rhcl.io/external-catalog: "false"` on any individual `APIProduct` inside an opted-in namespace that should stay hidden from the public portal.)
