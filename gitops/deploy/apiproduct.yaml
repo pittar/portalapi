@@ -9,8 +9,8 @@ metadata:
     app.kubernetes.io/name: rhcl-portal-api
     app.kubernetes.io/component: provisioning-bridge
     app.kubernetes.io/part-of: drupal-gcds-devportal
-    # Keep the internal bridge API out of Drupal's public external API catalog
-    portal.rhcl.io/external-catalog: "false"
+    # Include rhcl-portal-api in the Drupal Developer Portal catalog
+    portal.rhcl.io/external-catalog: "true"
 spec:
   targetRef:
     group: gateway.networking.k8s.io

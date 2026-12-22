@@ -6,6 +6,8 @@ metadata:
     # Required by Istio/default meshConfig.discoverySelectors so Istio's Gateway
     # controller discovers HTTPRoute/rhcl-portal-api and Service/rhcl-portal-api.
     istio-discovery: enabled
+    # Opt this namespace into portalapi's Developer Portal catalog discovery.
+    portal.rhcl.io/external-catalog: "true"
     app.kubernetes.io/name: rhcl-portal-api
     app.kubernetes.io/component: provisioning-bridge
     app.kubernetes.io/part-of: drupal-gcds-devportal
