@@ -17,4 +17,5 @@ resources:
   - networkpolicy.yaml
   - httproute.yaml
   - authpolicy.yaml
-  - ratelimitpolicy.yaml
+  - planpolicy.yaml
+  - apiproduct.yaml

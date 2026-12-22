@@ -33,6 +33,16 @@ spec:
           identity:
             json:
               properties:
+                groups:
+                  expression: |
+                    has(auth.identity.metadata.annotations) && "secret.kuadrant.io/groups" in auth.identity.metadata.annotations
+                      ? auth.identity.metadata.annotations["secret.kuadrant.io/groups"]
+                      : ""
+                plan:
+                  expression: |
+                    has(auth.identity.metadata.annotations) && "secret.kuadrant.io/plan-id" in auth.identity.metadata.annotations
+                      ? auth.identity.metadata.annotations["secret.kuadrant.io/plan-id"]
+                      : ""
                 userid:
                   expression: |
                     has(auth.identity.metadata.annotations) && "secret.kuadrant.io/user-id" in auth.identity.metadata.annotations

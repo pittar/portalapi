@@ -1,0 +1,33 @@
+# Publishes rhcl-portal-api as an RHCL Developer Portal APIProduct so consumers
+# can browse the API and request Bearer API keys directly from the OpenShift UI.
+apiVersion: devportal.kuadrant.io/v1alpha1
+kind: APIProduct
+metadata:
+  name: rhcl-portal-api
+  namespace: rhcl-portal-api
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+    # Keep the internal bridge API out of Drupal's public external API catalog
+    portal.rhcl.io/external-catalog: "false"
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: rhcl-portal-api
+  displayName: RHCL Portal Provisioning Bridge API
+  description: >
+    REST API for discovering published RHCL APIProducts and managing developer
+    applications, API subscriptions, credential rotation, and revocation.
+  version: v1
+  approvalMode: manual
+  publishStatus: Published
+  tags:
+    - portal
+    - bridge
+    - rhcl
+    - rest
+    - internal
+  documentation:
+    gitRepository: https://github.com/pittar/portalapi

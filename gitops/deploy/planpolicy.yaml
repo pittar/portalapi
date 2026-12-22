@@ -1,0 +1,29 @@
+# Defines API Key plan tiers discovered by APIProduct/rhcl-portal-api in the
+# OpenShift Connectivity Link UI. Automatically generates and owns a
+# RateLimitPolicy on HTTPRoute/rhcl-portal-api, overriding the Gateway default
+# kuadrant-gateway-rlp (1 req/10s for non-/v1 paths).
+apiVersion: extensions.kuadrant.io/v1alpha1
+kind: PlanPolicy
+metadata:
+  name: rhcl-portal-api-plans
+  namespace: rhcl-portal-api
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: rhcl-portal-api
+  plans:
+    - tier: portal
+      predicate: |
+        has(auth.identity) && has(auth.identity.metadata.annotations) && "secret.kuadrant.io/plan-id" in auth.identity.metadata.annotations && auth.identity.metadata.annotations["secret.kuadrant.io/plan-id"] == "portal"
+      limits:
+        daily: 50000
+    - tier: standard
+      predicate: |
+        has(auth.identity) && has(auth.identity.metadata.annotations) && "secret.kuadrant.io/plan-id" in auth.identity.metadata.annotations && auth.identity.metadata.annotations["secret.kuadrant.io/plan-id"] == "standard"
+      limits:
+        daily: 5000
