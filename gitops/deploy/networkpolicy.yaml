@@ -1,5 +1,6 @@
-# Restrict internal access to rhcl-portal-api so only pods in the Drupal portal
-# namespace (`rhcl-portal`) can call port 8080 (ADR-008).
+# Restrict ingress to rhcl-portal-api on port 8080 to:
+#   1. Pods in the Drupal portal namespace (`rhcl-portal`) for direct internal access
+#   2. The Red Hat Connectivity Link Gateway (`kuadrant-gateway`) Envoy proxy pods
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -21,6 +22,12 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: rhcl-portal
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kuadrant-gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kuadrant-gateway
       ports:
         - protocol: TCP
           port: 8080

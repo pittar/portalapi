@@ -27,12 +27,25 @@ oc create -f gitops/cicd/pipelinerun.yaml
 
 ## Runtime Deployment (`rhcl-portal-api`)
 
-- **Namespace**: `rhcl-portal-api`
+- **Namespace**: `rhcl-portal-api` (labeled `istio-discovery: enabled` so OpenShift Service Mesh / `Istio/default` discovers the `HTTPRoute` and backend `Service`)
 - **Internal Service URL**: `http://rhcl-portal-api.rhcl-portal-api.svc.cluster.local:8080`
-- **Security**: `restricted-v2` SCC (`runAsNonRoot: true`, `readOnlyRootFilesystem: true`, all capabilities dropped), internal-only `ClusterIP` Service, `NetworkPolicy` allowing ingress only from `rhcl-portal`, and least-privilege RBAC (ADR-011).
+- **Connectivity Link URL**: `https://api.rhcl.prime.pitt.ca/api/v1` (exposed via `HTTPRoute/rhcl-portal-api` attached to `Gateway/kuadrant-gateway` in namespace `kuadrant-gateway`)
+- **Authentication**: `AuthPolicy/rhcl-portal-api-auth` (`kuadrant.io/v1`) enforces `Authorization: Bearer <token>` via Authorino `apiKey` validation against Secrets labeled `app=rhcl-portal-api` and `authorino.kuadrant.io/managed-by=authorino`. `ExternalSecret/rhcl-portal-api-token` syncs `RHCL_BRIDGE_TOKEN` from `ClusterSecretStore/doppler` into `Secret/rhcl-portal-api-token` (`api_key`).
+- **Rate Limiting**: `RateLimitPolicy/rhcl-portal-api-limits` (`kuadrant.io/v1`) overrides the Gateway's default 1 req/10s policy with a 300 req/min per-token limit.
+- **Security**: `restricted-v2` SCC (`runAsNonRoot: true`, `readOnlyRootFilesystem: true`, all capabilities dropped), `ClusterIP` Service (no OpenShift `Route`), `NetworkPolicy` allowing ingress on port `8080` only from `rhcl-portal` and the `kuadrant-gateway` Envoy proxy pods, and least-privilege RBAC (ADR-011).
 
 ```bash
 oc apply -f gitops/argocd/rhcl-portal-api-app.yaml
+```
+
+### Testing via Connectivity Link
+
+```bash
+# Unauthenticated request returns 401 Unauthorized
+curl -i https://api.rhcl.prime.pitt.ca/api/v1/apis
+
+# Authenticated request with Bearer token returns 200 OK
+curl -s -H "Authorization: Bearer ${RHCL_BRIDGE_TOKEN}" https://api.rhcl.prime.pitt.ca/api/v1/apis
 ```
 
 ### Onboarding an API Namespace

@@ -8,9 +8,13 @@ resources:
   - namespace.yaml
   - serviceaccount.yaml
   - externalsecret-quay.yaml
+  - externalsecret-api-token.yaml
   - rbac-namespace-discovery.yaml
   - rbac-catalog-reader.yaml
   - rbac-apikey-consumer.yaml
   - deployment.yaml
   - service.yaml
   - networkpolicy.yaml
+  - httproute.yaml
+  - authpolicy.yaml
+  - ratelimitpolicy.yaml

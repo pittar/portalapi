@@ -1,0 +1,30 @@
+# Exposes the rhcl-portal-api REST endpoints (/api/v1) through the shared
+# Red Hat Connectivity Link Gateway (kuadrant-gateway/kuadrant-gateway).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rhcl-portal-api
+  namespace: rhcl-portal-api
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: kuadrant-gateway
+      namespace: kuadrant-gateway
+  hostnames:
+    - api.rhcl.prime.pitt.ca
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/v1
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: rhcl-portal-api
+          port: 8080
+          weight: 1

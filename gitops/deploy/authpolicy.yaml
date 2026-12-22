@@ -1,0 +1,56 @@
+# Enforces Bearer token authentication at the Connectivity Link (Authorino)
+# gateway for all /api/v1 requests routed to rhcl-portal-api.
+# Overrides the default deny-all Gateway AuthPolicy (kuadrant-gateway-auth).
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata:
+  name: rhcl-portal-api-auth
+  namespace: rhcl-portal-api
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: HTTPRoute
+    name: rhcl-portal-api
+  rules:
+    authentication:
+      portal-api-token:
+        apiKey:
+          allNamespaces: true
+          selector:
+            matchLabels:
+              app: rhcl-portal-api
+        credentials:
+          authorizationHeader:
+            prefix: Bearer
+        metrics: true
+    response:
+      success:
+        filters:
+          identity:
+            json:
+              properties:
+                userid:
+                  expression: |
+                    has(auth.identity.metadata.annotations) && "secret.kuadrant.io/user-id" in auth.identity.metadata.annotations
+                      ? auth.identity.metadata.annotations["secret.kuadrant.io/user-id"]
+                      : auth.identity.metadata.name
+      unauthenticated:
+        code: 401
+        headers:
+          content-type:
+            value: application/json
+        body:
+          value: |
+            {"code":"UNAUTHORIZED","message":"Valid Bearer token required."}
+      unauthorized:
+        code: 403
+        headers:
+          content-type:
+            value: application/json
+        body:
+          value: |
+            {"code":"FORBIDDEN","message":"Access denied."}
