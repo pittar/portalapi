@@ -1,0 +1,36 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: portalapi-namespace-discovery
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+rules:
+  # Discover API namespaces opted in via label selector:
+  #   portal.rhcl.io/external-catalog=true
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  # Resolve public hostnames from shared Gateway resources referenced by
+  # HTTPRoute/GRPCRoute spec.parentRefs
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: portalapi-namespace-discovery
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+subjects:
+  - kind: ServiceAccount
+    name: portalapi
+    namespace: rhcl-portal-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: portalapi-namespace-discovery

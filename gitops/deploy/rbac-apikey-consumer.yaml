@@ -1,0 +1,36 @@
+# Namespace-scoped Role for managing RHCL APIKey CRs and their reconciled
+# consumer Secrets strictly inside the dedicated portal consumer namespace (`rhcl-portal`).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portalapi-apikey-consumer
+  namespace: rhcl-portal
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+rules:
+  - apiGroups: ["devportal.kuadrant.io"]
+    resources: ["apikeys"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portalapi-apikey-consumer
+  namespace: rhcl-portal
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+subjects:
+  - kind: ServiceAccount
+    name: portalapi
+    namespace: rhcl-portal-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portalapi-apikey-consumer

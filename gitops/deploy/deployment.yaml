@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rhcl-portal-api
+  namespace: rhcl-portal-api
+  labels:
+    app.kubernetes.io/name: rhcl-portal-api
+    app.kubernetes.io/component: provisioning-bridge
+    app.kubernetes.io/part-of: drupal-gcds-devportal
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rhcl-portal-api
+      app.kubernetes.io/component: provisioning-bridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rhcl-portal-api
+        app.kubernetes.io/component: provisioning-bridge
+        app.kubernetes.io/part-of: drupal-gcds-devportal
+    spec:
+      serviceAccountName: portalapi
+      imagePullSecrets:
+        - name: quay-io-credentials
+      containers:
+        - name: portalapi
+          image: quay.io/pittar-rhdh/rhcl-portal-api:latest
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: PORTAL_NAMESPACE_SELECTOR
+              value: "portal.rhcl.io/external-catalog=true"
+            - name: PORTAL_CONSUMER_NAMESPACE
+              value: "rhcl-portal"
+            - name: PORTAL_CACHE_TTL_SECONDS
+              value: "30"
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 18
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
